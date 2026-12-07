@@ -55,16 +55,50 @@
       [maxFileSizeBytes]="maxUploadFileSizeBytes"
       [forbiddenFileExtensions]="forbiddenUploadFileExtensions"
       (fileRejected)="showFileUploadError($event)"></file-upload>
-    <textarea rows="5" cols="30" pInputTextarea placeholder="Content" formControlName="content"></textarea>
+    <div class="flex flex-column gap-2">
+      <label for="content" class="text-sm font-semibold">Content</label>
+      <p-editor
+        id="content"
+        formControlName="content"
+        placeholder="Write your content..."
+        [formats]="contentFormats"
+        [style]="{ height: '240px' }"
+        styleClass="share-content-editor">
+        <ng-template pTemplate="header">
+          <span class="ql-formats">
+            <select class="ql-header" title="Text style" aria-label="Text style">
+              <option value="1">Heading</option>
+              <option value="2">Subheading</option>
+              <option selected>Normal</option>
+            </select>
+          </span>
+          <span class="ql-formats">
+            <button type="button" class="ql-bold" title="Bold" aria-label="Bold"></button>
+            <button type="button" class="ql-italic" title="Italic" aria-label="Italic"></button>
+            <button type="button" class="ql-underline" title="Underline" aria-label="Underline"></button>
+            <button type="button" class="ql-strike" title="Strikethrough" aria-label="Strikethrough"></button>
+          </span>
+          <span class="ql-formats">
+            <button type="button" class="ql-blockquote" title="Block quote" aria-label="Block quote"></button>
+            <button type="button" class="ql-list" value="ordered" title="Numbered list" aria-label="Numbered list"></button>
+            <button type="button" class="ql-list" value="bullet" title="Bulleted list" aria-label="Bulleted list"></button>
+            <button type="button" class="ql-indent" value="-1" title="Decrease indent" aria-label="Decrease indent"></button>
+            <button type="button" class="ql-indent" value="+1" title="Increase indent" aria-label="Increase indent"></button>
+          </span>
+          <span class="ql-formats">
+            <button type="button" class="ql-link" title="Insert link" aria-label="Insert link"></button>
+            <button type="button" class="ql-clean" title="Clear formatting" aria-label="Clear formatting"></button>
+          </span>
+        </ng-template>
+      </p-editor>
+      @if (formGroup.controls.content.invalid && formGroup.controls.content.touched) {
+        <small class="content-error">Content is required.</small>
+      }
+    </div>
     <p-button
       label="Send Email"
       (onClick)="sendEmail()"
       [loading]="isSending"
-      [disabled]="
-        !formGroup.controls.content.valid &&
-        !formGroup.controls.headline.valid &&
-        !formGroup.controls.editorDesk.valid &&
-        !formGroup.controls.subline.valid
-      "></p-button>
+      [disabled]="formGroup.invalid || isSending"></p-button>
   </form>
 </section>

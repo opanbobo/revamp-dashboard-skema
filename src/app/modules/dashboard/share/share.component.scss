@@ -23,4 +23,20 @@
       }
     }
   }
+
+  .share-content-editor {
+    .p-editor-toolbar,
+    .p-editor-content .ql-editor {
+      background-color: var(--bg-color);
+    }
+
+    .p-editor-content .ql-editor {
+      min-height: 240px;
+      font-size: 14px;
+    }
+  }
+}
+
+.content-error {
+  color: var(--red-500, #ef4444);
 }

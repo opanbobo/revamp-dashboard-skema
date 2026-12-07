@@ -2,9 +2,9 @@ import { Component } from '@angular/core';
 import { DividerModule } from 'primeng/divider';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
-import { InputTextareaModule } from 'primeng/inputtextarea';
 import { ButtonModule } from 'primeng/button';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { EditorModule } from 'primeng/editor';
 import { MessageService } from 'primeng/api';
 import { ShareService } from '../../../core/services/share.service';
 import { WartawanMedia } from '../../../core/models/media.model';
@@ -19,7 +19,7 @@ import { finalize } from 'rxjs';
   imports: [
     InputTextModule,
     DividerModule,
-    InputTextareaModule,
+    EditorModule,
     MultiSelectModule,
     ButtonModule,
     SelectButtonModule,
@@ -44,6 +44,17 @@ export class ShareComponent {
     { name: 'National', value: 'National' },
     { name: 'Business', value: 'Business' },
     { name: 'Legal', value: 'Legal' },
+  ];
+  readonly contentFormats = [
+    'header',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'blockquote',
+    'list',
+    'indent',
+    'link',
   ];
 
   formGroup = new FormGroup({
@@ -83,6 +94,11 @@ export class ShareComponent {
   };
 
   sendEmail = async () => {
+    if (this.formGroup.invalid) {
+      this.formGroup.markAllAsTouched();
+      return;
+    }
+
     const { cc, content, editorDesk, headline, media, subline, image } =
       this.formGroup.controls;
 
