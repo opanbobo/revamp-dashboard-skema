@@ -19,11 +19,15 @@ export class FileUploadComponent {
   }
   @Input() form!: FormGroup;
   @Input() maxFileSizeBytes = 1024 * 1024;
+  @Input() maxTotalFileSizeBytes = 0;
+  @Input() maxFileCount = 0;
   @Input() forbiddenFileExtensions: string[] = [];
+  @Input() acceptedFileTypes = '';
+  @Input() uploadLabel = 'Picture upload';
   @Output() fileRejected = new EventEmitter<string>();
 
   uploadedImageURL: SafeUrl | null = null;
-  uploadedImageURLs: SafeUrl[] = [];
+  uploadedImageURLs: (SafeUrl | null)[] = [];
   file: File | null = null;
 
   constructor(private sanitizer: DomSanitizer) {}
@@ -46,16 +50,20 @@ export class FileUploadComponent {
   }
 
   onFileSelected(files: FileList): void {
-    const file = files?.[0];
-    if (file) {
+    for (const file of Array.from(files ?? [])) {
+      const currentFileCount = (this.form.value.image || []).length;
+      if (this.maxFileCount > 0 && currentFileCount >= this.maxFileCount) {
+        this.fileRejected.emit(`You can attach a maximum of ${this.maxFileCount} files.`);
+        break;
+      }
       this.addImage(file);
     }
   }
 
   onImagePicked(event: Event) {
-    const file = (event.target as HTMLInputElement)?.files?.[0];
-    if (file) {
-      this.addImage(file);
+    const files = (event.target as HTMLInputElement)?.files;
+    if (files?.length) {
+      this.onFileSelected(files);
       (event.target as HTMLInputElement).value = '';
     }
   }
@@ -69,27 +77,74 @@ export class FileUploadComponent {
       !!fileExtension && normalizedForbiddenExtensions.includes(fileExtension);
     const hasForbiddenPdfMimeType =
       normalizedForbiddenExtensions.includes('pdf') && file.type.toLowerCase() === 'application/pdf';
+    const currentImages: File[] = this.form.value.image || [];
 
-    if (hasForbiddenExtension || hasForbiddenPdfMimeType) {
-      this.fileRejected.emit('PDF files are not allowed.');
+    if (this.maxFileCount > 0 && currentImages.length >= this.maxFileCount) {
+      this.fileRejected.emit(`You can attach a maximum of ${this.maxFileCount} files.`);
       return;
     }
 
-    if (file.size > this.maxFileSizeBytes) {
+    if (!this.isAcceptedFile(file, fileExtension)) {
+      this.fileRejected.emit('Only image and PDF files are allowed.');
+      return;
+    }
+
+    if (hasForbiddenExtension || hasForbiddenPdfMimeType) {
+      this.fileRejected.emit(
+        `${fileExtension?.toUpperCase() ?? 'This file type'} files are not allowed.`
+      );
+      return;
+    }
+
+    if (this.maxFileSizeBytes > 0 && file.size > this.maxFileSizeBytes) {
       this.fileRejected.emit(
         `The selected file is too large. Maximum file size is ${this.formatFileSize(this.maxFileSizeBytes)}.`
       );
       return;
     }
 
-    const objectURL = URL.createObjectURL(file);
-    const safeURL = this.sanitizer.bypassSecurityTrustUrl(objectURL);
-    const currentImages = this.form.value.image || [];
+    const totalFileSize = currentImages.reduce(
+      (total, currentFile) => total + currentFile.size,
+      file.size
+    );
+    if (
+      this.maxTotalFileSizeBytes > 0 &&
+      totalFileSize > this.maxTotalFileSizeBytes
+    ) {
+      this.fileRejected.emit(
+        `The combined attachment size cannot exceed ${this.formatFileSize(this.maxTotalFileSizeBytes)}.`
+      );
+      return;
+    }
 
+    const safeURL = file.type.startsWith('image/')
+      ? this.sanitizer.bypassSecurityTrustUrl(URL.createObjectURL(file))
+      : null;
     this.file = file;
     this.uploadedImageURL = safeURL;
     this.form.patchValue({ image: [...currentImages, file] });
     this.uploadedImageURLs.push(safeURL);
+  }
+
+  isImage(file: File | undefined): boolean {
+    return !!file?.type.startsWith('image/');
+  }
+
+  private isAcceptedFile(file: File, fileExtension?: string): boolean {
+    if (!this.acceptedFileTypes.trim()) {
+      return true;
+    }
+
+    return this.acceptedFileTypes.split(',').some((acceptedType) => {
+      const normalizedType = acceptedType.trim().toLowerCase();
+      if (normalizedType.startsWith('.')) {
+        return normalizedType.slice(1) === fileExtension;
+      }
+      if (normalizedType.endsWith('/*')) {
+        return file.type.toLowerCase().startsWith(normalizedType.slice(0, -1));
+      }
+      return file.type.toLowerCase() === normalizedType;
+    });
   }
 
   private formatFileSize(bytes: number): string {

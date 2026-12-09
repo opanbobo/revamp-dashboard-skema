@@ -6,22 +6,31 @@
   [formGroup]="form">
   <div class="flex flex-column justify-content-center align-items-center">
     <i class="pi pi-cloud-upload text-primary font-normal" style="font-size: 3.2rem"></i>
-    <p class="upload-text text-lg">Picture upload</p>
+    <p class="upload-text text-lg">{{ uploadLabel }}</p>
   </div>
-  <input class="input" type="file" (change)="onImagePicked($event)" />
+  <input
+    class="input"
+    type="file"
+    multiple
+    [accept]="acceptedFileTypes"
+    (change)="onImagePicked($event)" />
 </div>
-<div *ngIf="uploadedImageURLs!.length > 0" class="flex flex-wrap gap-4 mt-4">
+<div *ngIf="uploadedImageURLs!.length > 0" class="flex flex-column gap-4 mt-4">
   <div 
     class="flex align-items-center gap-2" 
     *ngFor="let imageURL of uploadedImageURLs; let i = index"
   >
     <div class="flex align-items-center">
-      <img 
+      <img
+        *ngIf="isImage(form.value.image[i]); else fileIcon"
         [src]="imageURL" 
         class="mr-2 w-4rem h-4rem" 
         imgFallback="https://placehold.co/600x400?text=No+Image+Available" 
-        alt="Uploaded Image"
+        alt="Attachment preview"
       />
+      <ng-template #fileIcon>
+        <i class="pi pi-file attachment-icon mr-2" aria-hidden="true"></i>
+      </ng-template>
       <div>{{ form.value.image[i]?.name ?? '-' }}</div>
     </div>
     <p-button 

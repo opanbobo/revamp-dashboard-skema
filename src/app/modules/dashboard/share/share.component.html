@@ -17,7 +17,11 @@
       </div>
       <div class="flex flex-column gap-2 flex-1">
         <label for="cc" class="text-sm font-semibold">cc</label>
-        <input pInputText formControlName="cc" id="cc" />
+        <input
+          pInputText
+          formControlName="cc"
+          id="cc"
+          placeholder="email@example.com, another@example.com" />
       </div>
     </div>
     <div class="flex flex-column gap-2 flex-1">
@@ -53,8 +57,15 @@
     <file-upload
       [form]="formGroup"
       [maxFileSizeBytes]="maxUploadFileSizeBytes"
+      [maxTotalFileSizeBytes]="maxTotalUploadSizeBytes"
+      [maxFileCount]="maxUploadFileCount"
+      [acceptedFileTypes]="acceptedUploadFileTypes"
       [forbiddenFileExtensions]="forbiddenUploadFileExtensions"
+      uploadLabel="Attachment upload"
       (fileRejected)="showFileUploadError($event)"></file-upload>
+    <small class="text-color-secondary">
+      Up to 5 image or PDF files, maximum 10 MB per file and 15 MB combined.
+    </small>
     <div class="flex flex-column gap-2">
       <label for="content" class="text-sm font-semibold">Content</label>
       <p-editor
@@ -99,6 +110,6 @@
       label="Send Email"
       (onClick)="sendEmail()"
       [loading]="isSending"
-      [disabled]="formGroup.invalid || isSending"></p-button>
+      [disabled]="isSending"></p-button>
   </form>
 </section>
