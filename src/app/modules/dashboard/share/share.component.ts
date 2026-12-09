@@ -36,8 +36,11 @@ export class ShareComponent {
   ngOnDestroy() {
     this.filter?.unsubscribe?.();
   }
-  readonly maxUploadFileSizeBytes = 500 * 1024;
-  readonly forbiddenUploadFileExtensions = ['pdf'];
+  readonly maxUploadFileSizeBytes = 10 * 1024 * 1024;
+  readonly maxTotalUploadSizeBytes = 15 * 1024 * 1024;
+  readonly maxUploadFileCount = 5;
+  readonly acceptedUploadFileTypes = 'image/*,.pdf';
+  readonly forbiddenUploadFileExtensions: string[] = [];
   isLoadingMedias: boolean = false;
   mediaOptions: WartawanMedia[] = [];
   editorDeskOptions: { name: string; value: string }[] = [
@@ -93,84 +96,86 @@ export class ShareComponent {
     });
   };
 
-  sendEmail = async () => {
-    if (this.formGroup.invalid) {
+  private getMissingRequiredFields(): string[] {
+    const { headline, subline, editorDesk, content, media, image } =
+      this.formGroup.getRawValue();
+    const missingFields: string[] = [];
+
+    if (!headline?.trim()) missingFields.push('Headline');
+    if (!editorDesk?.trim()) missingFields.push('Editor Desk');
+    if (!this.hasEditorText(content)) missingFields.push('Content');
+
+    if (image?.length) {
+      if (!media?.length) missingFields.push('Media Select');
+    } else if (!subline?.trim()) {
+      missingFields.push('Subline');
+    }
+
+    return missingFields;
+  }
+
+  private hasEditorText(content: string | null): boolean {
+    return !!content
+      ?.replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+  }
+
+  sendEmail = () => {
+    const missingFields = this.getMissingRequiredFields();
+    if (missingFields.length) {
       this.formGroup.markAllAsTouched();
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Required Fields',
+        detail: `Please complete: ${missingFields.join(', ')}.`,
+      });
       return;
     }
 
     const { cc, content, editorDesk, headline, media, subline, image } =
       this.formGroup.controls;
 
-    let images: any[] = [];
-
-    try {
-      if (image.value && image.value.length > 0) {
-        for (const file of image.value) {
-          const base64 = await this.file2Base64(file);
-          const filename = file.name ?? 'file.jpg';
-          images.push({ base64, filename });
-        }
-      }
-
-      this.isSending = true;
-
-      this.shareService
-        .sendEmail({
+    const attachments = image.value ?? [];
+    const request$ = attachments.length
+      ? this.shareService.blastRelease({
+          content: content.value!,
+          editorial_desk: editorDesk.value!,
+          headline: headline.value!,
+          media_names: this.formGroup.getRawValue().media,
+          client_email: cc.value ?? undefined,
+          attachments,
+        })
+      : this.shareService.sendEmail({
           content: content.value!,
           editorial_desk: editorDesk.value!,
           headline: headline.value!,
           subline: subline.value!,
-          images: images.length > 0 ? images : undefined,
-          media_names: this.formGroup.getRawValue().media,
+          media_names: media.value,
           client_email: cc.value ?? undefined,
-        })
-        .pipe(
-          finalize(() => {
-            this.isSending = false;
-          })
-        )
-        .subscribe({
-          next: () => {
-            this.messageService.add({
-              severity: 'success',
-              summary: 'Success',
-              detail: 'Email Sent Successfully.',
-            });
-          },
-
-          error: (err) => {
-            console.error('Email delivery failed:', err);
-
-            this.messageService.add({
-              severity: 'error',
-              summary: 'Email Failed',
-              detail:
-                err?.error?.message ||
-                'Email could not be sent. Please try again later.',
-            });
-          },
         });
-    } catch (conversionError) {
-      console.error('File conversion error:', conversionError);
 
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Attachment Error',
-        detail: 'Failed to process image attachments.',
+    this.isSending = true;
+    request$
+      .pipe(finalize(() => (this.isSending = false)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: 'Email Sent Successfully.',
+          });
+        },
+        error: (err) => {
+          console.error('Email delivery failed:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Email Failed',
+            detail:
+              err?.error?.message ||
+              'Email could not be sent. Please try again later.',
+          });
+        },
       });
-
-      this.isSending = false;
-    }
-  };
-
-
-  file2Base64 = (file: File): Promise<string> => {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result?.toString() || '');
-      reader.onerror = (error) => reject(error);
-    });
   };
 }
